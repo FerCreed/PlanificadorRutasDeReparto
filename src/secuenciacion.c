@@ -27,61 +27,68 @@ static void rellenar_matriz(const Grafo *grafo, int n_puntos, const int *indices
 }
 
 static void backtrack(int profundidad, int ultimo, double costo) {
-    int i;
-    nodos_explorados++;
-    if (costo >= mejor_costo) {
-        return;
+    int i;                                                             // O(1)
+    nodos_explorados++;                                                // O(1)
+    if (costo >= mejor_costo) {                                        // O(1) Poda por cota superior (Branch and Bound)
+        return;                                                        // O(1)
     }
-    if (profundidad == k_dest) {
-        mejor_costo = costo;
-        memcpy(mejor_camino, camino_actual, (size_t)k_dest * sizeof(int));
-        return;
+    if (profundidad == k_dest) {                                        // O(1)
+        mejor_costo = costo;                                           // O(1)
+        memcpy(mejor_camino, camino_actual, (size_t)k_dest * sizeof(int)); // O(k) copiar el itinerario de k entregas
+        return;                                                        // O(1)
     }
-    for (i = 0; i < k_dest; i++) {
-        double extra;
-        if (usado[i]) {
-            continue;
+    for (i = 0; i < k_dest; i++) {                                     // Se itera k opciones por cada nivel de recursion
+        double extra;                                                  // O(1)
+        if (usado[i]) {                                                // O(1)
+            continue;                                                  // O(1)
         }
-        extra = matriz[ultimo][i + 1];
-        if (extra >= SEQ_INF) {
-            continue;
+        extra = matriz[ultimo][i + 1];                                 // O(1)
+        if (extra >= SEQ_INF) {                                        // O(1) Poda por arista inalcanzable
+            continue;                                                  // O(1)
         }
-        usado[i] = 1;
-        camino_actual[profundidad] = i;
-        backtrack(profundidad + 1, i + 1, costo + extra);
-        usado[i] = 0;
+        usado[i] = 1;                                                  // O(1)
+        camino_actual[profundidad] = i;                                // O(1)
+        backtrack(profundidad + 1, i + 1, costo + extra);               // Llamada recursiva (arbol de permutaciones)
+        usado[i] = 0;                                                  // O(1) Backtracking (deshacer decision)
     }
 }
 
+/*
+ COMPLEJIDAD TEMPORAL TOTAL (backtrack):
+   Caso promedio gracias a las podas (Branch & Bound): O(2^k).
+*/
+
 static void vecino_mas_cercano(void) {
-    int i, tomados, ultimo;
-    double costo = 0.0;
-    for (i = 0; i < k_dest; i++) {
-        usado[i] = 0;
+    int i, tomados, ultimo;                                           // O(1)
+    double costo = 0.0;                                               // O(1)
+    for (i = 0; i < k_dest; i++) {                                    // O(k)
+        usado[i] = 0;                                                 // O(1)
     }
-    ultimo = 0;
-    for (tomados = 0; tomados < k_dest; tomados++) {
-        int mejor = -1;
-        double dmin = SEQ_INF;
-        for (i = 0; i < k_dest; i++) {
-            if (!usado[i] && matriz[ultimo][i + 1] < dmin) {
-                dmin = matriz[ultimo][i + 1];
-                mejor = i;
+    ultimo = 0;                                                       // O(1)
+    for (tomados = 0; tomados < k_dest; tomados++) {                  // Se ejecuta k veces (para seleccionar cada una de las k entregas)
+        int mejor = -1;                                               // O(1)
+        double dmin = SEQ_INF;                                        // O(1)
+        for (i = 0; i < k_dest; i++) {                                // Se ejecuta k veces por cada paso
+            if (!usado[i] && matriz[ultimo][i + 1] < dmin) {          // O(1)
+                dmin = matriz[ultimo][i + 1];                         // O(1)
+                mejor = i;                                            // O(1)
             }
         }
-        if (mejor < 0) {
-            costo = SEQ_INF;
-            break;
+        if (mejor < 0) {                                              // O(1)
+            costo = SEQ_INF;                                          // O(1)
+            break;                                                    // O(1)
         }
-        usado[mejor] = 1;
-        camino_actual[tomados] = mejor;
-        costo += dmin;
-        ultimo = mejor + 1;
-        nodos_explorados++;
+        usado[mejor] = 1;                                             // O(1)
+        camino_actual[tomados] = mejor;                               // O(1)
+        costo += dmin;                                                // O(1)
+        ultimo = mejor + 1;                                           // O(1)
+        nodos_explorados++;                                           // O(1)
     }
-    mejor_costo = costo;
-    memcpy(mejor_camino, camino_actual, (size_t)k_dest * sizeof(int));
+    mejor_costo = costo;                                              // O(1)
+    memcpy(mejor_camino, camino_actual, (size_t)k_dest * sizeof(int)); // O(k)
 }
+
+// COMPLEJIDAD TEMPORAL TOTAL (vecino_mas_cercano): O(k^2)
 
 static void ordenar_candidatos_prioridad(int *idx_pedido, int n, const ListaPedidos *lista) {
     int i, j;
