@@ -1,0 +1,57 @@
+{
+  "algorithm": "asignacion",
+  "asignacion": "heuristica_balanceo",
+  "mochila": "knapsack_01",
+  "exact": false,
+  "nota": "asignar pedidos es heuristico; la mochila 0/1 de cada repartidor es exacta; la gira es exacta si k<=10",
+  "n_repartidores": 3,
+  "capacidad_kg": 5.00,
+  "repartidores": [
+    {
+      "id": 1,
+      "valor_mochila": 12,
+      "peso_kg": 4.70,
+      "mochila_exacta": true,
+      "gira_exacta": true,
+      "nodos_explorados": 14,
+      "distancia_m": 770.36,
+      "paradas": [
+        { "orden": 1, "id_pedido": 1, "nodo_destino": 181333557 },
+        { "orden": 2, "id_pedido": 2, "nodo_destino": 181335583 },
+        { "orden": 3, "id_pedido": 5, "nodo_destino": 651926225 }
+      ],
+      "nodos": [5079073224, 5079073249, 5862441546, 5862441549, 363965501, 181333557, 5394883842, 181335583, 363965501, 5079073017, 651926225]
+    },
+    {
+      "id": 2,
+      "valor_mochila": 9,
+      "peso_kg": 4.00,
+      "mochila_exacta": true,
+      "gira_exacta": true,
+      "nodos_explorados": 5,
+      "distancia_m": 1333.84,
+      "paradas": [
+        { "orden": 1, "id_pedido": 7, "nodo_destino": 5079073017 },
+        { "orden": 2, "id_pedido": 3, "nodo_destino": 181335601 }
+      ],
+      "nodos": [5079073224, 5079073249, 5862441546, 5079073018, 5079073227, 5079073242, 5079073017, 5079073242, 5079073227, 5079073018, 5862441546, 5079073222, 5862441555, 7248246044, 7248246049, 7266805517, 181335601]
+    },
+    {
+      "id": 3,
+      "valor_mochila": 11,
+      "peso_kg": 3.10,
+      "mochila_exacta": true,
+      "gira_exacta": true,
+      "nodos_explorados": 14,
+      "distancia_m": 378.90,
+      "paradas": [
+        { "orden": 1, "id_pedido": 9, "nodo_destino": 5079073222 },
+        { "orden": 2, "id_pedido": 11, "nodo_destino": 5079073226 },
+        { "orden": 3, "id_pedido": 4, "nodo_destino": 363965501 }
+      ],
+      "nodos": [5079073224, 5079073222, 5079073224, 5079073249, 5079073225, 5869371753, 5079073226, 5869371753, 5079073225, 5079073018, 5079073227, 5079073242, 5079073017, 363965501]
+    }
+  ],
+  "sin_capacidad": [8, 10, 6, 12],
+  "inalcanzables": []
+}

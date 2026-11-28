@@ -1,6 +1,7 @@
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, ZoomControl } from "react-leaflet";
 import type { LatLngExpression } from "leaflet";
-import type { CapasVisibles, MapaZona, Pedido, RedMinima, RutaDijkstra, Secuencia } from "./types";
+import type { Asignacion, CapasVisibles, MapaZona, Pedido, RedMinima, RutaDijkstra, Secuencia } from "./types";
+import { COLORES_REPARTO } from "./types";
 
 function indiceNodos(mapa: MapaZona): Map<number, { lat: number; lon: number }> {
   return new Map(mapa.nodes.map((nodo) => [nodo.id, { lat: nodo.lat, lon: nodo.lon }]));
@@ -39,9 +40,10 @@ type Propiedades = {
   rutaDijkstra: RutaDijkstra | null;
   redMinima: RedMinima | null;
   secuencia: Secuencia | null;
+  asignacion: Asignacion | null;
 };
 
-export function VistaMapa({ mapa, pedidos, capas, rutaDijkstra, redMinima, secuencia }: Propiedades) {
+export function VistaMapa({ mapa, pedidos, capas, rutaDijkstra, redMinima, secuencia, asignacion }: Propiedades) {
   const porId = indiceNodos(mapa);
   const latitudes = mapa.nodes.map((nodo) => nodo.lat);
   const longitudes = mapa.nodes.map((nodo) => nodo.lon);
@@ -75,7 +77,15 @@ export function VistaMapa({ mapa, pedidos, capas, rutaDijkstra, redMinima, secue
     pedidosPorNodo.set(pedido.nodo_destino, lista);
   }
 
-  const hayCapaAlgoritmo = capas.dijkstra || capas.prim || capas.gira;
+  const hayCapaAlgoritmo = capas.dijkstra || capas.prim || capas.gira || capas.reparto;
+  const pedidoARepartidor = new Map<number, number>();
+  if (asignacion) {
+    for (const rep of asignacion.repartidores) {
+      for (const parada of rep.paradas) {
+        pedidoARepartidor.set(parada.id_pedido, rep.id);
+      }
+    }
+  }
   const ptsDijkstra = rutaDijkstra ? coordenadasDeIds(rutaDijkstra.nodos, porId) : [];
   const ptsGira = secuencia ? coordenadasDeIds(secuencia.nodos, porId) : [];
 
@@ -126,6 +136,20 @@ export function VistaMapa({ mapa, pedidos, capas, rutaDijkstra, redMinima, secue
       {capas.gira && ptsGira.length >= 2 ? (
         <Polyline positions={ptsGira} pathOptions={{ color: "#7c3aed", weight: 6, opacity: 0.95 }} />
       ) : null}
+      {capas.reparto &&
+        asignacion?.repartidores.map((rep, idx) => {
+          const pts = coordenadasDeIds(rep.nodos, porId);
+          if (pts.length < 2) {
+            return null;
+          }
+          return (
+            <Polyline
+              key={`rep-${rep.id}`}
+              positions={pts}
+              pathOptions={{ color: COLORES_REPARTO[idx % COLORES_REPARTO.length], weight: 6, opacity: 0.92 }}
+            />
+          );
+        })}
       {mapa.nodes.map((nodo) => {
         const esAlmacen = nodo.id === mapa.warehouse_node_id;
         return (
@@ -155,12 +179,21 @@ export function VistaMapa({ mapa, pedidos, capas, rutaDijkstra, redMinima, secue
           const pila = pedidosPorNodo.get(pedido.nodo_destino) ?? [pedido];
           const indice = pila.findIndex((x) => x.id_pedido === pedido.id_pedido);
           const desplazamiento = indice * 0.00004;
+          const idRep = pedidoARepartidor.get(pedido.id_pedido);
+          const sinCarga = Boolean(asignacion?.sin_capacidad.includes(pedido.id_pedido));
+          const colorPedido =
+            capas.reparto && idRep
+              ? COLORES_REPARTO[(idRep - 1) % COLORES_REPARTO.length]
+              : capas.reparto && sinCarga
+                ? "#64748b"
+                : "#f43f5e";
+          const bordePedido = capas.reparto && idRep ? colorPedido : "#9f1239";
           return (
             <CircleMarker
               key={`pedido-${pedido.id_pedido}`}
               center={[posicion.lat + desplazamiento, posicion.lon + desplazamiento]}
               radius={8}
-              pathOptions={{ color: "#9f1239", fillColor: "#f43f5e", fillOpacity: 0.95, weight: 2 }}
+              pathOptions={{ color: bordePedido, fillColor: colorPedido, fillOpacity: 0.95, weight: 2 }}
             >
               <Popup>
                 Pedido {pedido.id_pedido}

@@ -1,8 +1,11 @@
+#include "asignacion.h"
+#include "conectividad.h"
 #include "dijkstra.h"
 #include "geo.h"
 #include "graph.h"
 #include "json_io.h"
 #include "mergesort.h"
+#include "mochila.h"
 #include "order.h"
 #include "prim.h"
 #include "secuenciacion.h"
@@ -35,8 +38,10 @@ static void imprimir_uso(const char *argv0) {
             "  %s benchmark-sort\n"
             "  %s rutas-cortas <map.json> <orders.json>\n"
             "  %s red-minima <map.json>\n"
-            "  %s secuenciar <map.json> <orders.json> [--max N] [--todos]\n",
-            argv0, argv0, argv0, argv0, argv0, argv0);
+            "  %s secuenciar <map.json> <orders.json> [--max N] [--todos]\n"
+            "  %s mochila <map.json> <orders.json> [--capacidad KG]\n"
+            "  %s asignar <map.json> <orders.json> [--repartidores N] [--capacidad KG]\n",
+            argv0, argv0, argv0, argv0, argv0, argv0, argv0, argv0);
 }
 
 static int cargar_grafo(const char *ruta, Grafo *grafo) {
@@ -428,6 +433,198 @@ static int comando_secuenciar(int argc, char **argv) {
     return 0;
 }
 
+static int comando_mochila(int argc, char **argv) {
+    const char *ruta_mapa = NULL;
+    const char *ruta_pedidos = NULL;
+    double capacidad_kg = 5.0;
+    int i;
+    Grafo grafo;
+    ListaPedidos lista;
+    int marcado_bfs[GRAFO_MAX_NODOS];
+    int indice_almacen;
+    int peso[PEDIDOS_MAX];
+    int valor[PEDIDOS_MAX];
+    int indices[PEDIDOS_MAX];
+    int n = 0;
+    ResultadoMochila m;
+    double t0, t1;
+    int primero;
+
+    for (i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--capacidad") == 0 && i + 1 < argc) {
+            capacidad_kg = atof(argv[++i]);
+        } else if (!ruta_mapa) {
+            ruta_mapa = argv[i];
+        } else if (!ruta_pedidos) {
+            ruta_pedidos = argv[i];
+        } else {
+            fprintf(stderr, "error: argumento inesperado %s\n", argv[i]);
+            return 1;
+        }
+    }
+    if (!ruta_mapa || !ruta_pedidos) {
+        imprimir_uso(argv[0]);
+        return 1;
+    }
+    if (cargar_grafo(ruta_mapa, &grafo) != 0 || cargar_pedidos(ruta_pedidos, &lista) != 0) {
+        return 1;
+    }
+    indice_almacen = grafo_buscar_indice(&grafo, grafo.id_nodo_almacen);
+    bfs_marcar_alcanzables(&grafo, indice_almacen, marcado_bfs);
+    for (i = 0; i < lista.n_pedidos; i++) {
+        int di = grafo_buscar_indice(&grafo, lista.pedidos[i].nodo_destino);
+        if (di >= 0 && marcado_bfs[di]) {
+            indices[n] = i;
+            peso[n] = peso_a_entero(lista.pedidos[i].peso_paquete);
+            valor[n] = lista.pedidos[i].prioridad;
+            n++;
+        }
+    }
+    t0 = reloj_segundos();
+    mochila_cero_uno(peso, valor, n, peso_a_entero(capacidad_kg), &m);
+    t1 = reloj_segundos();
+
+    printf("{\n");
+    printf("  \"algorithm\": \"knapsack_01\",\n");
+    printf("  \"exact\": true,\n");
+    printf("  \"capacidad_kg\": %.2f,\n", m.capacidad_kg);
+    printf("  \"valor_total\": %d,\n", m.valor_total);
+    printf("  \"peso_usado_kg\": %.2f,\n", m.peso_kg);
+    printf("  \"tiempo_ms\": %.6f,\n", (t1 - t0) * 1000.0);
+    printf("  \"elegidos\": [");
+    primero = 1;
+    for (i = 0; i < n; i++) {
+        if (m.elegido[i]) {
+            printf("%s%d", primero ? "" : ", ", lista.pedidos[indices[i]].id_pedido);
+            primero = 0;
+        }
+    }
+    printf("],\n");
+    printf("  \"rechazados\": [");
+    primero = 1;
+    for (i = 0; i < n; i++) {
+        if (!m.elegido[i]) {
+            printf("%s%d", primero ? "" : ", ", lista.pedidos[indices[i]].id_pedido);
+            primero = 0;
+        }
+    }
+    printf("]\n");
+    printf("}\n");
+    grafo_liberar(&grafo);
+    return 0;
+}
+
+static int comando_asignar(int argc, char **argv) {
+    const char *ruta_mapa = NULL;
+    const char *ruta_pedidos = NULL;
+    int n_repartidores = 3;
+    double capacidad_kg = 5.0;
+    int i, r, j;
+    Grafo grafo;
+    ListaPedidos lista;
+    ResultadoAsignacion asig;
+    int indice_almacen;
+
+    for (i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--repartidores") == 0 && i + 1 < argc) {
+            n_repartidores = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--capacidad") == 0 && i + 1 < argc) {
+            capacidad_kg = atof(argv[++i]);
+        } else if (!ruta_mapa) {
+            ruta_mapa = argv[i];
+        } else if (!ruta_pedidos) {
+            ruta_pedidos = argv[i];
+        } else {
+            fprintf(stderr, "error: argumento inesperado %s\n", argv[i]);
+            return 1;
+        }
+    }
+    if (!ruta_mapa || !ruta_pedidos) {
+        imprimir_uso(argv[0]);
+        return 1;
+    }
+    if (cargar_grafo(ruta_mapa, &grafo) != 0 || cargar_pedidos(ruta_pedidos, &lista) != 0) {
+        return 1;
+    }
+    if (planificar_repartos(&grafo, &lista, n_repartidores, capacidad_kg, &asig) != 0) {
+        grafo_liberar(&grafo);
+        return 1;
+    }
+    indice_almacen = grafo_buscar_indice(&grafo, grafo.id_nodo_almacen);
+
+    printf("{\n");
+    printf("  \"algorithm\": \"asignacion\",\n");
+    printf("  \"asignacion\": \"heuristica_balanceo\",\n");
+    printf("  \"mochila\": \"knapsack_01\",\n");
+    printf("  \"exact\": false,\n");
+    printf("  \"nota\": \"asignar pedidos es heuristico; la mochila 0/1 de cada repartidor es exacta; la gira es exacta si k<=10\",\n");
+    printf("  \"n_repartidores\": %d,\n", asig.n_repartidores);
+    printf("  \"capacidad_kg\": %.2f,\n", asig.capacidad_kg);
+    printf("  \"repartidores\": [\n");
+    for (r = 0; r < asig.n_repartidores; r++) {
+        ListaPedidos sub;
+        ResultadoSecuencia seq;
+        int acum[GRAFO_MAX_NODOS * SEQ_MAX_DESTINOS];
+        int n_acum = 0;
+        int ultimo;
+        CargaRepartidor *c = &asig.cargas[r];
+
+        sub.n_pedidos = c->n_elegidos;
+        for (j = 0; j < c->n_elegidos; j++) {
+            sub.pedidos[j] = lista.pedidos[c->indices_elegido[j]];
+        }
+        secuenciar_reparto(&grafo, &sub, 10, 1, &seq);
+        ultimo = indice_almacen;
+        for (j = 0; j < seq.n_destinos; j++) {
+            ResultadoDijkstra dj;
+            int dest = seq.indices_nodo[seq.orden[j]];
+            dijkstra_desde(&grafo, ultimo, &dj);
+            concatenar_tramo(&grafo, &dj, dest, acum, &n_acum, n_acum > 0);
+            ultimo = dest;
+        }
+
+        printf("    {\n");
+        printf("      \"id\": %d,\n", c->id);
+        printf("      \"valor_mochila\": %d,\n", c->valor_mochila);
+        printf("      \"peso_kg\": %.2f,\n", c->peso_kg);
+        printf("      \"mochila_exacta\": true,\n");
+        printf("      \"gira_exacta\": %s,\n", seq.exacto ? "true" : "false");
+        if (seq.heuristica) {
+            printf("      \"gira_heuristica\": \"%s\",\n", seq.heuristica);
+        }
+        printf("      \"nodos_explorados\": %ld,\n", seq.nodos_explorados);
+        printf("      \"distancia_m\": %.2f,\n", seq.distancia_total);
+        printf("      \"paradas\": [\n");
+        for (j = 0; j < seq.n_destinos; j++) {
+            int pi = seq.indices_pedido[seq.orden[j]];
+            printf("        { \"orden\": %d, \"id_pedido\": %d, \"nodo_destino\": %lld }%s\n",
+                   j + 1, sub.pedidos[pi].id_pedido, (long long)sub.pedidos[pi].nodo_destino,
+                   j + 1 < seq.n_destinos ? "," : "");
+        }
+        printf("      ],\n");
+        printf("      \"nodos\": ");
+        imprimir_ids_camino(&grafo, acum, n_acum);
+        printf("\n");
+        printf("    }%s\n", r + 1 < asig.n_repartidores ? "," : "");
+    }
+    printf("  ],\n");
+    printf("  \"sin_capacidad\": [");
+    for (i = 0; i < asig.n_sin_capacidad; i++) {
+        int pi = asig.indices_sin_capacidad[i];
+        printf("%d%s", lista.pedidos[pi].id_pedido, i + 1 < asig.n_sin_capacidad ? ", " : "");
+    }
+    printf("],\n");
+    printf("  \"inalcanzables\": [");
+    for (i = 0; i < asig.n_inalcanzables; i++) {
+        int pi = asig.indices_inalcanzable[i];
+        printf("%d%s", lista.pedidos[pi].id_pedido, i + 1 < asig.n_inalcanzables ? ", " : "");
+    }
+    printf("]\n");
+    printf("}\n");
+    grafo_liberar(&grafo);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         imprimir_uso(argv[0]);
@@ -462,6 +659,12 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "secuenciar") == 0) {
         return comando_secuenciar(argc, argv);
+    }
+    if (strcmp(argv[1], "mochila") == 0) {
+        return comando_mochila(argc, argv);
+    }
+    if (strcmp(argv[1], "asignar") == 0) {
+        return comando_asignar(argc, argv);
     }
     imprimir_uso(argv[0]);
     return 1;

@@ -31,11 +31,19 @@ const comandos = {
     args: ["secuenciar", resolve(raiz, "data", "map.json"), resolve(raiz, "data", "orders.json"), ...(extra.length ? extra : ["--max", "8"])],
     out: "secuencia.json",
   },
+  mochila: {
+    args: ["mochila", resolve(raiz, "data", "map.json"), resolve(raiz, "data", "orders.json"), ...(extra.length ? extra : ["--capacidad", "5"])],
+    out: "mochila.json",
+  },
+  asignar: {
+    args: ["asignar", resolve(raiz, "data", "map.json"), resolve(raiz, "data", "orders.json"), ...(extra.length ? extra : ["--repartidores", "3", "--capacidad", "5"])],
+    out: "asignacion.json",
+  },
 };
 
 const spec = comandos[modo];
 if (!spec) {
-  console.error("uso: node scripts/run-c.mjs sort|bench|rutas|prim|secuencia [args]");
+  console.error("uso: node scripts/run-c.mjs sort|bench|rutas|prim|secuencia|mochila|asignar [args]");
   process.exit(1);
 }
 

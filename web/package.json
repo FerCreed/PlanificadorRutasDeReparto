@@ -12,7 +12,9 @@
     "bench": "node scripts/run-c.mjs bench",
     "rutas": "node scripts/run-c.mjs rutas",
     "prim": "node scripts/run-c.mjs prim",
-    "secuencia": "node scripts/run-c.mjs secuencia"
+    "secuencia": "node scripts/run-c.mjs secuencia",
+    "mochila": "node scripts/run-c.mjs mochila",
+    "asignar": "node scripts/run-c.mjs asignar"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

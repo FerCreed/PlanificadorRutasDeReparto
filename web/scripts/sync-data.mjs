@@ -15,6 +15,8 @@ const archivos = [
   "rutas_dijkstra.json",
   "mst_prim.json",
   "secuencia.json",
+  "mochila.json",
+  "asignacion.json",
 ];
 for (const nombre of archivos) {
   const origen = resolve(raiz, "data", nombre);

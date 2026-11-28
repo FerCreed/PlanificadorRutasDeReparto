@@ -1,0 +1,10 @@
+{
+  "algorithm": "knapsack_01",
+  "exact": true,
+  "capacidad_kg": 5.00,
+  "valor_total": 18,
+  "peso_usado_kg": 4.70,
+  "tiempo_ms": 0.013400,
+  "elegidos": [1, 5, 7, 9],
+  "rechazados": [2, 3, 4, 6, 8, 10, 11, 12]
+}

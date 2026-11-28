@@ -4,15 +4,18 @@ import { TablaPedidos } from "./TablaPedidos";
 import { TablaBenchmark } from "./TablaBenchmark";
 import type {
   AlgoritmoFoco,
+  Asignacion,
   BenchmarkSort,
   CapasVisibles,
   MapaZona,
+  Mochila,
   Pedido,
   PedidosOrdenados,
   RedMinima,
   RutasDijkstra,
   Secuencia,
 } from "./types";
+import { COLORES_REPARTO } from "./types";
 
 async function cargarJson<T>(url: string): Promise<T> {
   const respuesta = await fetch(url);
@@ -35,6 +38,7 @@ const titulos: Record<AlgoritmoFoco, string> = {
   dijkstra: "Ruta más corta almacén → pedido (Dijkstra)",
   prim: "Red mínima de calles (Prim)",
   gira: "Secuencia de entregas (backtracking)",
+  reparto: "Varios repartidores (mochila + asignación)",
 };
 
 export default function App() {
@@ -44,6 +48,8 @@ export default function App() {
   const [rutas, setRutas] = useState<RutasDijkstra | null>(null);
   const [mst, setMst] = useState<RedMinima | null>(null);
   const [secuencia, setSecuencia] = useState<Secuencia | null>(null);
+  const [asignacion, setAsignacion] = useState<Asignacion | null>(null);
+  const [mochila, setMochila] = useState<Mochila | null>(null);
   const [bench, setBench] = useState<BenchmarkSort | null>(null);
   const [foco, setFoco] = useState<AlgoritmoFoco>("grafo");
   const [capas, setCapas] = useState<CapasVisibles>({
@@ -52,6 +58,7 @@ export default function App() {
     dijkstra: false,
     prim: false,
     gira: false,
+    reparto: false,
   });
   const [idPedidoRuta, setIdPedidoRuta] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,10 +73,12 @@ export default function App() {
       } catch {
         empaquetado = await cargarJson<PedidosOrdenados>("/data/orders.json");
       }
-      const [dj, prim, gira, bm] = await Promise.all([
+      const [dj, prim, gira, asg, moc, bm] = await Promise.all([
         intentarJson<RutasDijkstra>("/data/rutas_dijkstra.json"),
         intentarJson<RedMinima>("/data/mst_prim.json"),
         intentarJson<Secuencia>("/data/secuencia.json"),
+        intentarJson<Asignacion>("/data/asignacion.json"),
+        intentarJson<Mochila>("/data/mochila.json"),
         intentarJson<BenchmarkSort>("/data/benchmark_sort.json"),
       ]);
       setMapa(zona);
@@ -77,6 +86,8 @@ export default function App() {
       setRutas(dj);
       setMst(prim);
       setSecuencia(gira);
+      setAsignacion(asg);
+      setMochila(moc);
       setBench(bm);
       if (dj && dj.rutas.length > 0) {
         setIdPedidoRuta(dj.rutas[0].id_pedido);
@@ -143,6 +154,7 @@ export default function App() {
                   rutaDijkstra={capas.dijkstra ? rutaElegida : null}
                   redMinima={mst}
                   secuencia={secuencia}
+                  asignacion={asignacion}
                 />
               ) : (
                 <p className="cargando">Cargando mapa…</p>
@@ -156,6 +168,7 @@ export default function App() {
                     ["dijkstra", "Dijkstra (un pedido)", Boolean(rutas)],
                     ["prim", "Red mínima Prim", Boolean(mst)],
                     ["gira", "Gira / backtracking", Boolean(secuencia)],
+                    ["reparto", "Repartidores / mochila", Boolean(asignacion)],
                   ] as const
                 ).map(([id, etiqueta, listo]) => (
                   <div key={id} className={`check-fila ${foco === id ? "foco" : ""}`}>
@@ -227,6 +240,19 @@ export default function App() {
                     </p>
                   </div>
                 ) : null}
+                {foco === "reparto" && asignacion ? (
+                  <div className="bloque">
+                    <h3>Información</h3>
+                    <p className="info">
+                      {`${asignacion.n_repartidores} repartidores · capacidad ${asignacion.capacidad_kg} kg. Asignación heurística; mochila 0/1 exacta. Sin capacidad: ${asignacion.sin_capacidad.length}.`}
+                    </p>
+                    {mochila ? (
+                      <p className="info">
+                        {`Mochila de un repartidor (todos los pedidos, ${mochila.capacidad_kg} kg): valor ${mochila.valor_total}, peso ${mochila.peso_usado_kg} kg, ${mochila.tiempo_ms.toFixed(3)} ms. Exacta.`}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {foco === "grafo" ? (
                   <div className="bloque">
                     <h3>Información</h3>
@@ -251,7 +277,34 @@ export default function App() {
               </aside>
             </div>
             <section className="panel-der">
-              {foco === "gira" && secuencia ? (
+              {foco === "reparto" && asignacion ? (
+                <>
+                  <h2>Repartidores</h2>
+                  {asignacion.repartidores.map((rep, idx) => (
+                    <div key={rep.id} className="bloque">
+                      <h3 style={{ color: COLORES_REPARTO[idx % COLORES_REPARTO.length] }}>Repartidor {rep.id}</h3>
+                      <p className="mini">
+                        Valor {rep.valor_mochila} · {rep.peso_kg.toFixed(1)} kg · {rep.distancia_m.toFixed(0)} m ·{" "}
+                        {rep.gira_exacta ? "gira exacta" : "gira heurística"}
+                      </p>
+                      <ol className="paradas">
+                        {rep.paradas.map((p) => (
+                          <li key={p.id_pedido}>
+                            Pedido {p.id_pedido}
+                            <span>nodo {p.nodo_destino}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  ))}
+                  <h2>Sin capacidad</h2>
+                  <p className="mini">
+                    {asignacion.sin_capacidad.length === 0
+                      ? "Ninguno"
+                      : asignacion.sin_capacidad.map((id) => `#${id}`).join(", ")}
+                  </p>
+                </>
+              ) : foco === "gira" && secuencia ? (
                 <>
                   <h2>Paradas de la gira</h2>
                   <ol className="paradas">

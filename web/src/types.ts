@@ -94,7 +94,50 @@ export type BenchmarkSort = {
   filas: FilaBenchmark[];
 };
 
-export type AlgoritmoFoco = "grafo" | "dijkstra" | "prim" | "gira";
+export type ParadaReparto = {
+  orden: number;
+  id_pedido: number;
+  nodo_destino: number;
+};
+
+export type RepartidorPlan = {
+  id: number;
+  valor_mochila: number;
+  peso_kg: number;
+  mochila_exacta: boolean;
+  gira_exacta: boolean;
+  gira_heuristica?: string;
+  nodos_explorados: number;
+  distancia_m: number;
+  paradas: ParadaReparto[];
+  nodos: number[];
+};
+
+export type Asignacion = {
+  algorithm: string;
+  asignacion: string;
+  mochila: string;
+  exact: boolean;
+  nota: string;
+  n_repartidores: number;
+  capacidad_kg: number;
+  repartidores: RepartidorPlan[];
+  sin_capacidad: number[];
+  inalcanzables: number[];
+};
+
+export type Mochila = {
+  algorithm: string;
+  exact: boolean;
+  capacidad_kg: number;
+  valor_total: number;
+  peso_usado_kg: number;
+  tiempo_ms: number;
+  elegidos: number[];
+  rechazados: number[];
+};
+
+export type AlgoritmoFoco = "grafo" | "dijkstra" | "prim" | "gira" | "reparto";
 
 export type CapasVisibles = {
   grafo: boolean;
@@ -102,4 +145,7 @@ export type CapasVisibles = {
   dijkstra: boolean;
   prim: boolean;
   gira: boolean;
+  reparto: boolean;
 };
+
+export const COLORES_REPARTO = ["#0284c7", "#c026d3", "#d97706"];
