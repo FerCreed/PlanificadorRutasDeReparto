@@ -6,6 +6,8 @@
 int prim_mst(const Grafo *grafo, int indice_inicio, ResultadoPrim *salida) {
     int i;                                                             // O(1)
     int en_arbol[GRAFO_MAX_NODOS];                                     // O(1) 
+    double mejor[GRAFO_MAX_NODOS];                                     // O(1)
+    int padre[GRAFO_MAX_NODOS];	                                       // O(1)
     ColaPrioridad cola;                                                // O(1)
     ElementoCola extraido;                                             // O(1)
     int tomados;                                                       // O(1)
